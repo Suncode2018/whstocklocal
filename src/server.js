@@ -16,7 +16,8 @@ app.use('/api/products', require('./routes/products'));
 app.use('/api/locations', require('./routes/locations'));
 app.use('/api/stock', require('./routes/stock'));
 app.use('/api/T999000147s', require('./routes/T999000147s'));
-app.use('/api/users', require('./routes/users')); // ⭐ เพิ่มบรรทัดนี้
+app.use('/api/users', require('./routes/users'));
+app.use('/api/permissions', require('./routes/permissions')); // 💡 เพิ่มบรรทัดนี้ลงไป
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, '0.0.0.0', () => {
