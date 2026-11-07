@@ -1,0 +1,4 @@
+USE [dbMaster];
+IF OBJECT_ID('dbo.tblT999000057ProductRules','U') IS NULL CREATE TABLE dbo.tblT999000057ProductRules(tranid nvarchar(30) NOT NULL PRIMARY KEY REFERENCES dbo.T999000096(tranid),ProductMode varchar(10) NOT NULL DEFAULT 'ALL' CHECK(ProductMode IN('ALL','SELECTED')),Revision int NOT NULL DEFAULT 1,UpdatedAt datetime2 NOT NULL DEFAULT SYSDATETIME());
+IF OBJECT_ID('dbo.tblT999000057Products','U') IS NULL CREATE TABLE dbo.tblT999000057Products(tranid nvarchar(30) NOT NULL REFERENCES dbo.tblT999000057ProductRules(tranid),ProductId int NOT NULL REFERENCES dbo.T999000093(ProductId),PRIMARY KEY(tranid,ProductId));
+IF OBJECT_ID('dbo.tblT999000057ProductAudit','U') IS NULL CREATE TABLE dbo.tblT999000057ProductAudit(AuditId int IDENTITY PRIMARY KEY,tranid nvarchar(30) NOT NULL,Actor nvarchar(100) NOT NULL,BeforeJson nvarchar(max) NOT NULL,AfterJson nvarchar(max) NOT NULL,CreatedAt datetime2 NOT NULL DEFAULT SYSDATETIME());
