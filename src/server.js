@@ -42,6 +42,8 @@ app.use('/api/rm-sub-T999000183',require('./routes/rm-sub-T999000183'));
 app.use('/api/rm-picking',require('./routes/rm-picking'));
 app.use('/api/picking', require('./routes/picking'));
 app.use('/api/suppliers', require('./routes/suppliers'));
+app.use('/api/inbound-plans',require('./routes/inbound-plans'));
+app.use('/api/delivery-plans',require('./routes/delivery-plans'));
 app.use('/api/deliveries', require('./routes/deliveries'));
 
 app.use('/api/stock-T999000183', require('./routes/stock-T999000183'));
