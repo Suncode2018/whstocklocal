@@ -1,6 +1,6 @@
 const roles={managers:['ADMIN','USER'],readers:['ADMIN','USER']};
 const catalog=[
-{code:'REPORTS',name:'ศูนย์รายงานและแดชบอร์ด',group:'รายงาน',roles:['ADMIN','USER'],modes:['DESKTOP'],path:()=>'/desktop/reports.html',reads:[]},
+{code:'REPORTS',name:'ศูนย์รายงานและแดชบอร์ด',group:'รายงาน',roles:['ADMIN','USER'],modes:['DESKTOP'],path:()=>'/desktop/reports.html',reads:['/daily-operations']},
 {code:'CHECK',name:'CHECK · ตรวจนับในตำแหน่ง',group:'งานคลัง',roles:['ADMIN','USER'],modes:['DESKTOP','HH'],path:u=>u.mode==='HH'?'/handheld/check.html':'/desktop/check.html',reads:['/checks']},
 {code:'T999000016_PRODUCTS',name:'ผู้ขนส่ง–สินค้า',group:'ข้อมูลหลัก',roles:['ADMIN','USER'],modes:['DESKTOP'],path:u=>u.role==='ADMIN'?'/admin/index.html?view=T999000191-products':'/desktop/master.html?view=T999000191-products',reads:['/T999000191-products']},
 {code:'T999000016',name:'ผู้ขนส่ง / T999000057',group:'ข้อมูลหลัก',roles:['ADMIN','USER'],modes:['DESKTOP'],path:u=>u.role==='ADMIN'?'/admin/index.html?view=T999000191s':'/desktop/master.html?view=T999000191s',reads:['/T999000191s']},
