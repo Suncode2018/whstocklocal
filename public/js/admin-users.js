@@ -140,7 +140,7 @@
   const fmtTime = t => {
     if (!t) return '<span class="text-muted">ยังไม่เคยเข้าใช้</span>';
     const d = new Date(t);
-    return isNaN(d) ? esc(t) : d.T999000119('th-TH', { dateStyle: 'medium', T999000111: 'short' });
+    return isNaN(d) ? esc(t) : d.T999000119('en-GB',{timeZone:'Asia/Bangkok',calendar:'gregory',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
   };
 
   function render() {
