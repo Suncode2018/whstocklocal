@@ -12,6 +12,10 @@ window.WmsPacking=(()=>{
   const outer=Number(p.PacksPerOuter);if(p.OuterPackUnit&&outer>=2){const full=Math.floor(rest/(size*outer));result.push(full.toLocaleString('th-TH')+' '+p.OuterPackUnit);rest-=full*size*outer;}
   const boxes=Math.floor(rest/size);if(boxes||!result.length)result.push(boxes.toLocaleString('th-TH')+' '+p.PackUnit);rest=Number((rest-boxes*size).toFixed(6));if(rest)result.push(rest.toLocaleString('th-TH')+' '+(p.StockUnitLabel||base||''));return result.join(' + ');
  }
+ function packEquivalent(n,p,base){
+  if(!p?.PackUnit||!Number.isFinite(Number(n))||Number(n)<0||!Number.isFinite(Number(p.UnitsPerPack))||Number(p.UnitsPerPack)<=0)return '—';
+  return equivalent(n,{...p,OuterPackUnit:null,PacksPerOuter:null},base);
+ }
  const versions=new WeakMap(),handlers=new WeakMap(),entries=new WeakMap(),panels=new WeakMap();
  function clear(input){const old=handlers.get(input);if(old){input.removeEventListener('input',old);handlers.delete(input);}versions.set(input,(versions.get(input)||0)+1);panels.get(input)?.remove();panels.delete(input);input.readOnly=false;entries.delete(input);}
  async function mount(input,id,date){
@@ -25,5 +29,5 @@ window.WmsPacking=(()=>{
    const directHandler=()=>{if(document.activeElement===input&&panel.isConnected){panel.querySelectorAll('input').forEach(x=>x.value='0');entries.delete(input);panel.lastElementChild.textContent='กรอกยอดรวมโดยตรง '+input.value+' '+labels[0];}};handlers.set(input,directHandler);input.addEventListener('input',directHandler);
   }catch(e){if(versions.get(input)===seq)panel.textContent='โหลดหน่วยบรรจุไม่ได้ · กรอกยอดหน่วยหลักได้ตามเดิม';}
  }
- return {calculate,equivalent,mount,clear,describe:input=>entries.get(input)||''};
+ return {calculate,equivalent,packEquivalent,mount,clear,describe:input=>entries.get(input)||''};
 })();

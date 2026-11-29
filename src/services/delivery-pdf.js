@@ -2,6 +2,17 @@ const PDFDocument=require('pdfkit');
 const path=require('node:path');
 const fontDir=path.join(__dirname,'../assets/fonts');
 const text=value=>String(value??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
+function formatPackEquivalents(quantity,pack){
+ const q=Number(quantity),perPack=Number(pack?.UnitsPerPack),packsPerOuter=Number(pack?.PacksPerOuter);
+ if(!Number.isFinite(q)||q<=0||!Number.isFinite(perPack)||perPack<=0||!pack?.PackUnit)return '';
+ const fmt=n=>Number(n.toFixed(6)).toLocaleString('th-TH',{maximumFractionDigits:2});
+ const parts=[];
+ if(pack.InnerPackUnit&&Number(pack.UnitsPerInnerPack)>0){const factor=Number(pack.UnitsPerInnerPack),count=Math.floor((q+1e-8)/factor),remainder=Number((q-count*factor).toFixed(6));if(count)parts.push(`${fmt(count)} ${text(pack.InnerPackUnit)}${remainder>1e-8?` + ${fmt(remainder)} ${text(pack.StockUnitLabel||'หน่วย')}`:''}`)}
+ const count=Math.floor((q+1e-8)/perPack),remainder=Number((q-count*perPack).toFixed(6));
+ if(count)parts.push(`${fmt(count)} ${text(pack.PackUnit)}${remainder>1e-8?` + ${fmt(remainder)} ${text(pack.StockUnitLabel||'หน่วย')}`:''}`);
+ if(pack.OuterPackUnit&&Number.isFinite(packsPerOuter)&&packsPerOuter>0){const outerFactor=perPack*packsPerOuter,outerCount=Math.floor((q+1e-8)/outerFactor),outerRemainder=Number((q-outerCount*outerFactor).toFixed(6));if(outerCount)parts.push(`${fmt(outerCount)} ${text(pack.OuterPackUnit)}${outerRemainder>1e-8?` + ${fmt(outerRemainder)} ${text(pack.StockUnitLabel||'หน่วย')}`:''}`)}
+ return parts.join('  |  ');
+}
 function deliveryDate(value){const raw=value instanceof Date?value.toISOString().slice(0,10):String(value).slice(0,10);const d=new Date(raw+'T00:00:00Z');return Number.isNaN(d.getTime())?raw:raw.split('-').reverse().join('/');}
 function revisionFooterDate(value){const raw=value instanceof Date?value.toISOString().slice(0,10):String(value||'').slice(0,10);const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);return match?`${match[3]}.${match[2]}.${match[1].slice(-2)}`:raw;}
 function createDeliveryPdf(order,lines,formRevision=null){return new Promise((resolve,reject)=>{
@@ -56,7 +67,7 @@ function createDeliveryPdf(order,lines,formRevision=null){return new Promise((re
  const copyStart=doc.bufferedPageRange().count-1;
  header(true);if(y+75>bottom)newPage();else tableHeader();
  for(let i=0;i<lines.length;i++){
-  const l=lines[i];const detail=text(l.ProductName)+'\n'+text(l.ProductCode)+(l.PackDescription?'\n'+text(l.PackDescription):'');const blocks=detail.split('\n');let parts=[];
+  const l=lines[i],packEquivalent=formatPackEquivalents(l.Quantity,l);const detail=text(l.ProductName)+'\n'+text(l.ProductCode)+(l.PackDescription?'\n'+text(l.PackDescription):'')+(packEquivalent?'\nบรรจุ: '+packEquivalent:'');const blocks=detail.split('\n');let parts=[];
   // Bound very long individual descriptions without clipping; continuation rows retain the item number.
   let part='';for(const character of Array.from(detail)){const trial=part+character;if(part&&height(trial,columns[2]-columns[1]-14,8.8)>190){parts.push(part);part=character}else part=trial;}if(part)parts.push(part);
   let first=true;for(const part of parts){const rowHeight=Math.max(32,height(part,columns[2]-columns[1]-14,8.8)+16);if(y+rowHeight>bottom)newPage();doc.strokeColor('#777').lineWidth(.5);for(const x of columns)doc.moveTo(x,y).lineTo(x,y+rowHeight).stroke();write(first?String(i+1):'ต่อ',columns[0]+5,y+8,columns[1]-columns[0]-10,10,false,{align:'center'});write(part,columns[1]+7,y+7,columns[2]-columns[1]-14,8.8,false);if(first)writeQuantity(l.Quantity,y+8);write(first?text(l.UOM||'-'):'',columns[3]+4,y+8,columns[4]-columns[3]-8,10,false,{align:'center'});for(let c=4;c<7;c++)write(first?'-':'',columns[c]+2,y+8,columns[c+1]-columns[c]-4,10,false,{align:'center'});y+=rowHeight;first=false;}
@@ -93,6 +104,6 @@ function createDeliveryPdf(order,lines,formRevision=null){return new Promise((re
  doc.end();
  }catch(error){doc.destroy();reject(error)}
 });}
-module.exports={createDeliveryPdf,deliveryDate};
+module.exports={createDeliveryPdf,deliveryDate,formatPackEquivalents};
 
 

@@ -53,10 +53,10 @@ function locationConflict(res,err){
 
 router.use(async(req,res,next)=>{
  if(req.method==='GET'||require('../services/damage-locations').isAdmin(req))return next();
- try{let protectedLocation=String(req.body?.zone||'').trim().toUpperCase()==='DAMAGE';
+ try{let protectedLocation=['DAMAGE','ISSUE-HOLD'].includes(String(req.body?.zone||'').trim().toUpperCase());
  const match=/^\/locations\/(\d+)$/.exec(req.path);
- if(match){const p=await poolPromise;const row=(await p.request().input('I',sql.Int,Number(match[1])).query("SELECT Zone FROM dbo.Locations WHERE LocationId=@I")).recordset[0];protectedLocation=protectedLocation||String(row?.Zone).toUpperCase()==='DAMAGE';}
- if(protectedLocation)return res.status(403).json({success:false,error:'เฉพาะ ADMIN กำหนดหรือแก้ไขโลเคชั่น DAMAGE ได้'});next();
+ if(match){const p=await poolPromise;const row=(await p.request().input('I',sql.Int,Number(match[1])).query("SELECT Zone FROM dbo.Locations WHERE LocationId=@I")).recordset[0];protectedLocation=protectedLocation||['DAMAGE','ISSUE-HOLD'].includes(String(row?.Zone).toUpperCase());}
+ if(protectedLocation)return res.status(403).json({success:false,error:'เฉพาะ ADMIN แก้ไขโลเคชั่น DAMAGE หรือ ISSUE-HOLD ได้'});next();
  }catch(e){res.status(500).json({success:false,error:'ตรวจสิทธิ์โลเคชั่นไม่สำเร็จ'});}
 });
 

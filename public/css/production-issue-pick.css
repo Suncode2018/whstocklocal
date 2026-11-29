@@ -155,7 +155,21 @@ html.production-issue-mode .production-issue-guidance {
 }
 
 html.production-issue-mode .production-issue-context-lines {
-  min-width: 900px;
+  min-width: 1020px;
+}
+
+html.production-issue-mode .production-issue-available-stock {
+  min-width: 145px;
+  vertical-align: middle;
+}
+
+html.production-issue-mode .production-issue-available-stock strong {
+  white-space: nowrap;
+}
+
+html.production-issue-mode .production-issue-available-stock small {
+  margin-top: 3px;
+  line-height: 1.4;
 }
 
 html.production-issue-mode .production-issue-context-lines td:nth-child(2) > div {
@@ -284,6 +298,132 @@ html.production-issue-mode .production-issue-blank-line {
   border-bottom: 1px dotted #444;
 }
 
+html.production-issue-mode .production-issue-paper-input {
+  display: block;
+  width: min(100%, 280px);
+  min-height: 28px;
+  padding: 3px 6px;
+  border: 1px solid #aaa;
+  border-radius: 2px;
+  background: #fff;
+  color: #111;
+  font: inherit;
+  font-size: 12px;
+}
+
+html.production-issue-mode .production-issue-paper-input::placeholder {
+  color: #777;
+  opacity: 1;
+}
+
+html.production-issue-mode .production-issue-paper-input:focus {
+  border-color: #222;
+  outline: 2px solid #bbb;
+  outline-offset: 1px;
+}
+
+html.production-issue-mode .production-issue-paper-input:disabled {
+  border-color: transparent;
+  padding-left: 0;
+}
+
+html.production-issue-mode .production-issue-paper-save {
+  grid-column: 1 / -1;
+  padding: 3px 8px 6px;
+  color: #555;
+  font-size: 11px;
+}
+
+html.production-issue-mode .production-issue-reconcile {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid #777;
+  border-radius: 4px;
+  color: #111;
+  background: #fff;
+}
+
+html.production-issue-mode .production-issue-reconcile-heading,
+html.production-issue-mode .production-issue-reconcile-footer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+html.production-issue-mode .production-issue-reconcile h4 {
+  margin: 0 0 5px;
+  font-size: 16px;
+}
+
+html.production-issue-mode .production-issue-reconcile-heading p,
+html.production-issue-mode .production-issue-reconcile-footer > span,
+html.production-issue-mode .production-issue-reconcile-hint {
+  margin: 0;
+  color: #444;
+  font-size: 12px;
+}
+
+html.production-issue-mode .production-issue-reconcile-heading > strong {
+  flex: 0 0 auto;
+  font-size: 13px;
+}
+
+html.production-issue-mode .production-issue-reconcile-table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+html.production-issue-mode .production-issue-reconcile-table th,
+html.production-issue-mode .production-issue-reconcile-table td {
+  padding: 8px;
+  border: 1px solid #999;
+  vertical-align: middle;
+}
+
+html.production-issue-mode .production-issue-reconcile-table th {
+  background: #eee;
+  white-space: nowrap;
+}
+
+html.production-issue-mode .production-issue-reconcile-table td:first-child { min-width: 200px; }
+html.production-issue-mode .production-issue-reconcile-table td .form-control { min-width: 85px; color: #111; }
+html.production-issue-mode .production-issue-reconcile-table td:last-child .form-control { min-width: 150px; }
+
+html.production-issue-mode .production-issue-reconcile-table small {
+  color: #444;
+}
+
+html.production-issue-mode .production-issue-reconcile-footer {
+  align-items: center;
+  margin-top: 12px;
+}
+
+html.production-issue-mode .production-issue-reconcile-hint {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #aaa;
+}
+
+@media (max-width: 760px) {
+  html.production-issue-mode .production-issue-reconcile-heading,
+  html.production-issue-mode .production-issue-reconcile-footer { flex-direction: column; }
+  html.production-issue-mode .production-issue-reconcile-footer > span { order: 1; }
+}
+
+@media print {
+  html.production-issue-mode .production-issue-paper-save { display: none; }
+  html.production-issue-mode .production-issue-reconcile { display: none; }
+  html.production-issue-mode .production-issue-reconcile-footer button { display: none; }
+  html.production-issue-mode .production-issue-paper-input {
+    border: 0;
+    padding-left: 0;
+    outline: 0;
+  }
+}
+
 html.production-issue-mode .production-issue-selected-label {
   padding: 8px 10px;
   border-bottom: 1px solid #777;
@@ -395,5 +535,47 @@ html.production-issue-mode #pickStock {
 
   html.production-issue-mode #productionIssuePickDocument {
     position: static;
+  }
+}
+
+html.production-issue-mode .production-issue-reconcile-status {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid #d7dfeb;
+  border-radius: 8px;
+  background: #f7f9fc;
+  color: #26344e;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+html.production-issue-mode .production-issue-reconcile-balance {
+  display: inline-block;
+  min-width: 125px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: #f2f4f7;
+  color: #4b5563;
+  font-size: 11px;
+}
+
+html.production-issue-mode .production-issue-reconcile-balance.is-valid {
+  background: #e9f5ec;
+  color: #176238;
+}
+
+html.production-issue-mode .production-issue-reconcile-balance.is-over {
+  background: #fcebec;
+  color: #a52834;
+}
+
+html.production-issue-mode .production-issue-reconcile-table td .production-issue-reconcile-reason .form-control {
+  min-width: 170px;
+}
+
+@media (max-width: 720px) {
+  html.production-issue-mode .production-issue-reconcile-heading,
+  html.production-issue-mode .production-issue-reconcile-footer {
+    flex-direction: column;
   }
 }

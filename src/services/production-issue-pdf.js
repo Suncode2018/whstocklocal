@@ -7,16 +7,22 @@ const path=require('node:path');
 const clean=value=>String(value??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
 const fmt=value=>Number(value||0).toLocaleString('th-TH',{maximumFractionDigits:6});
 const issuePickedQuantity=line=>{const quantity=Number(line?.PickedQuantity||0);return Number.isFinite(quantity)&&quantity>0?fmt(quantity):''};
+const issueReturnedQuantity=(line,reconciliationLines=[])=>{const row=reconciliationLines.find(item=>Number(item.IssueLineId)===Number(line?.IssueLineId));return row?fmt(row.ReturnQuantity):''};
 const dateText=value=>{
  const date=value?new Date(value):new Date();
  return Number.isNaN(date.getTime())?'':date.toLocaleDateString('th-TH',{day:'2-digit',month:'2-digit',year:'numeric'});
+};
+const printDateTimeText=value=>{
+ const date=value instanceof Date?value:new Date(value);
+ return Number.isNaN(date.getTime())?'':date.toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
 };
 const revisionDateText=value=>{
  const date=value?new Date(value):new Date('2024-10-02T00:00:00Z');
  return Number.isNaN(date.getTime())?'':`${String(date.getUTCDate()).padStart(2,'0')}.${String(date.getUTCMonth()+1).padStart(2,'0')}.${String(date.getUTCFullYear()).slice(-2)}`;
 };
 
-async function createProductionIssuePdf(progress){
+async function createProductionIssuePdf(progress,reconciliationLines=[]){
+ const printedAt=printDateTimeText(new Date());
  const qrBuffer=await QRCode.toBuffer(clean(progress.document.IssueNo),{type:'png',errorCorrectionLevel:'M',margin:1,width:240});
  return new Promise((resolve,reject)=>{
   const {document:d,lines=[]}=progress;
@@ -48,10 +54,11 @@ async function createProductionIssuePdf(progress){
    function firstPageHeader(){
     text(formCompany,left,y,width,12,true,{align:'center'});y+=20;
     text(formTitle,left,y,width,12,true,{align:'center'});y+=25;
+    text('พิมพ์เอกสาร: '+printedAt,left,y-9,width,7,false,{align:'right'});
     const metaH=57,firstW=width*.70,docW=width-firstW;
     doc.rect(left,y,firstW,metaH).fillAndStroke('#ffffff','#000000');
     doc.rect(left+firstW,y,docW,metaH).fillAndStroke('#ffffff','#000000');
-    field('เลขที่อ้างอิง MO','',left,y,firstW*.38);
+     field('เลขที่อ้างอิง MO',d.MOReference||'',left,y,firstW*.38);
     field('รหัสสูตรการผลิต',d.FGProductCode,left+firstW*.38,y,firstW*.25,{bold:true});
     field('ชื่อสูตรการผลิต',d.FGProductName,left+firstW*.63,y,firstW*.37,{valueSize:8,bold:true});
     const issueCellX=left+firstW,qrSize=40,issueTextWidth=docW-qrSize-18;
@@ -62,18 +69,19 @@ async function createProductionIssuePdf(progress){
     const subH=25,lotW=width*.58,dateW=width-lotW;
     doc.rect(left,y,lotW,subH).fillAndStroke('#ffffff','#000000');
     doc.rect(left+lotW,y,dateW,subH).fillAndStroke('#ffffff','#000000');
-    text('Batch / Lot No. ______________________________',left+6,y+6,lotW-12,8);
+     text('Batch / Lot No. '+(d.BatchLotNo||'______________________________'),left+6,y+6,lotW-12,8);
     text('วัน เดือน ปี  '+dateText(d.CreatedAt),left+lotW+6,y+6,dateW-12,8);
     y+=subH+10;
    }
    function continuationHeader(){
-    text('ใบเบิกสินค้าเพื่อผลิต · '+d.IssueNo,left,y,width,10,true);y+=19;
+    text('ใบเบิกสินค้าเพื่อผลิต · '+d.IssueNo,left,y,width*.66,10,true);
+    text('พิมพ์: '+printedAt,right-width*.34,y,width*.34,7,false,{align:'right'});y+=19;
    }
 
    const widths=[24,80,166,55,43,74,width-24-80-166-55-43-74];
    const xs=[left];for(const colWidth of widths)xs.push(xs[xs.length-1]+colWidth);
    function tableHeader(){
-    const labels=['ลำดับที่','รหัสสินค้า','ชื่อสินค้า','จำนวน','หน่วยนับ','ANA No.','หมายเหตุ'];
+    const labels=['ลำดับที่','รหัสสินค้า','ชื่อสินค้า','จำนวนเบิก','หน่วยนับ','จำนวนคืน','หมายเหตุ'];
     const headH=30;
     doc.rect(left,y,width,headH).fillAndStroke('#ffffff','#000000');
     for(let i=0;i<labels.length;i++){
@@ -97,11 +105,13 @@ async function createProductionIssuePdf(progress){
     text(name,xs[2]+5,y+7,widths[2]-10,8.5,false);
     text(issuePickedQuantity(item),xs[3]+2,y+8,widths[3]-4,8,false,{align:'center'});
     text(item.UnitCode,xs[4]+2,y+8,widths[4]-4,7.5,false,{align:'center'});
-    // ANA/LOT is left blank for the warehouse to record the actual lot issued.
+    text(issueReturnedQuantity(item,reconciliationLines),xs[5]+2,y+8,widths[5]-4,8,false,{align:'center'});
     y+=rowH;
    }
 
-   y+=14;
+   y+=8;
+   text('จำนวนคืนแสดงเมื่อยืนยันปิดสรุปยอดหลังผลิตแล้ว · ของคืนต้องผ่านการตรวจรับจากคลัง',left,y,width,7,false);
+   y+=12;
    const signH=94;
    if(y+signH>bottom){doc.addPage();y=30;continuationHeader();}
    const prodW=width*.42,warehouseW=width-prodW;
@@ -142,4 +152,4 @@ async function createProductionIssuePdf(progress){
  });
 }
 
-module.exports={createProductionIssuePdf,issuePickedQuantity};
+module.exports={createProductionIssuePdf,issuePickedQuantity,issueReturnedQuantity,printDateTimeText};
