@@ -42,6 +42,10 @@ Apply these rules whenever product units or packaging conversions change.
 
 ## UI and verification
 
+- Stock ANA/LOT tables should show base balance, first-pack equivalent, and outer-pack equivalent separately when configured. Derive the first-pack column from UnitsPerPack, retaining loose base-unit remainder. These columns are alternative representations of the same stock, never additive quantities. Label current-master conversions as estimates, not evidence of a historical lot's packaging version; missing ratios display a dash.
+
+- Scrolling inside the product editor/modal must only move the visible content. It must not change or normalize any existing numeric input value. Preserve exact field values unless the user edits them or an explicit save-time conversion rule applies; do not rederive saved ratios while navigating tabs or scrolling.
+
 - Use labels operators understand (`หน่วยสต๊อก`, `หน่วยย่อย เช่น ถุง`, `บรรจุชั้นแรก`, `ชั้นนอก`) and provide examples without preselecting unconfirmed ratios.
 - Keep numeric controls keyboard-friendly and free of number spinners per project UI rules. Support narrow screens, visible validation, clear empty states, and keyboard focus for hierarchy actions.
 - Test unchanged legacy products, optional level omitted, valid level added later, half-filled input, invalid/nonpositive values, PCS fraction, quantity exceeding its parent, historical version protection, admin authorization, and unchanged stock totals.

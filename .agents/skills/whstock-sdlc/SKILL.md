@@ -28,6 +28,8 @@ For product units, packaging conversions, or packaging hierarchy changes, also f
 
 ## Project map
 
+- All full application HTML pages must load `/js/numeric-scroll-guard.js`. Mouse-wheel scrolling over numeric inputs must not step their values; retain native scrolling in pages and dialogs. The delegated guard must also cover dynamically created inputs. Preserve keyboard entry and numeric validation.
+
 - UI: `public/desktop`, `public/handheld`, `public/admin`; client assets: `public/js`, `public/css`.
 - Server: `src/routes` (HTTP), `src/services` (business rules), `src/middleware` (auth, authorization, scope), `src/config` (database/navigation).
 - SQL scripts: `mssql`; tests and checks: `tests`, `scripts`.

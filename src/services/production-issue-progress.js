@@ -62,7 +62,8 @@ async function validateIssuePick(request,sql,{referenceNo,whid,pickType,lines}){
  if(!doc)throw Object.assign(new Error('ไม่พบใบขอเบิกผลิต '+ref),{status:404});
  if(doc.Status==='CANCELLED')throw Object.assign(new Error('ใบขอเบิกนี้ถูกยกเลิกแล้ว'),{status:409});
  if(!(JSON.parse(doc.WarehouseIdsJson||'[]').map(Number)).includes(Number(whid)))throw Object.assign(new Error('คลังที่เลือกไม่ได้อยู่ในใบขอเบิกนี้'),{status:403});
- const progress=await loadProgress(request,sql,doc),expected=categoryType(pickType),required=new Map();
+ const expected=categoryType(pickType);if(expected==='RM'&&doc.RMWarehouseId&&Number(doc.RMWarehouseId)!==Number(whid))throw Object.assign(new Error('RM ตาม BOM ต้องเบิกจากคลังย่อยที่กำหนดในเอกสาร'),{status:403});
+ const progress=await loadProgress(request,sql,doc),required=new Map();
  for(const line of progress.lines){
   const type=categoryType(line.CategoryCode);
   if(type!==expected)continue;

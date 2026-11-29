@@ -22,6 +22,15 @@ CREATE TABLE dbo.DeliveryLines (
  ProductCode NVARCHAR(100) NOT NULL, ProductName NVARCHAR(500) NOT NULL, UOM NVARCHAR(100) NULL,
  CONSTRAINT UQ_DeliveryLines UNIQUE(DeliveryId,ProductId,LocationCode)
 );
+-- Packaging ratios are snapshotted per line so reprints keep their original meaning.
+IF COL_LENGTH('dbo.DeliveryLines','PackVersionId') IS NULL ALTER TABLE dbo.DeliveryLines ADD PackVersionId INT NULL;
+IF COL_LENGTH('dbo.DeliveryLines','PackUnit') IS NULL ALTER TABLE dbo.DeliveryLines ADD PackUnit NVARCHAR(30) NULL;
+IF COL_LENGTH('dbo.DeliveryLines','UnitsPerPack') IS NULL ALTER TABLE dbo.DeliveryLines ADD UnitsPerPack DECIMAL(18,6) NULL;
+IF COL_LENGTH('dbo.DeliveryLines','StockUnitLabel') IS NULL ALTER TABLE dbo.DeliveryLines ADD StockUnitLabel NVARCHAR(30) NULL;
+IF COL_LENGTH('dbo.DeliveryLines','InnerPackUnit') IS NULL ALTER TABLE dbo.DeliveryLines ADD InnerPackUnit NVARCHAR(30) NULL;
+IF COL_LENGTH('dbo.DeliveryLines','UnitsPerInnerPack') IS NULL ALTER TABLE dbo.DeliveryLines ADD UnitsPerInnerPack DECIMAL(18,6) NULL;
+IF COL_LENGTH('dbo.DeliveryLines','OuterPackUnit') IS NULL ALTER TABLE dbo.DeliveryLines ADD OuterPackUnit NVARCHAR(30) NULL;
+IF COL_LENGTH('dbo.DeliveryLines','PacksPerOuter') IS NULL ALTER TABLE dbo.DeliveryLines ADD PacksPerOuter INT NULL;
 IF OBJECT_ID('dbo.DeliveryCustody','U') IS NULL
 CREATE TABLE dbo.DeliveryCustody (
  LineId INT PRIMARY KEY REFERENCES dbo.DeliveryLines(LineId), Quantity DECIMAL(18,2) NOT NULL,

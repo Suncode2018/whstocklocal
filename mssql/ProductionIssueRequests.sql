@@ -6,6 +6,8 @@ BEGIN
     IssueId INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ProductionIssueRequests PRIMARY KEY,
     RequestId UNIQUEIDENTIFIER NOT NULL CONSTRAINT UQ_ProductionIssueRequests_RequestId UNIQUE,
     IssueNo NVARCHAR(40) NULL,
+    MOReference NVARCHAR(100) NULL,
+    BatchLotNo NVARCHAR(100) NULL,
     FGProductId INT NOT NULL,
     BOMId INT NOT NULL,
     BOMVersion INT NOT NULL,
@@ -14,11 +16,15 @@ BEGIN
     FGProductCode NVARCHAR(50) NOT NULL,
     FGProductName NVARCHAR(200) NOT NULL,
     WarehouseIdsJson NVARCHAR(MAX) NOT NULL,
+    RMWarehouseId INT NULL,
     Status VARCHAR(12) NOT NULL CONSTRAINT DF_ProductionIssueRequests_Status DEFAULT 'DRAFT' CONSTRAINT CK_ProductionIssueRequests_Status CHECK(Status IN('DRAFT','CANCELLED')),
     CreatedBy NVARCHAR(100) NOT NULL,
     CreatedAt DATETIME2 NOT NULL CONSTRAINT DF_ProductionIssueRequests_CreatedAt DEFAULT SYSDATETIME()
   );
 END;
+GO
+IF COL_LENGTH(N'dbo.ProductionIssueRequests',N'RMWarehouseId') IS NULL
+  ALTER TABLE dbo.ProductionIssueRequests ADD RMWarehouseId INT NULL;
 GO
 IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.ProductionIssueRequests') AND name=N'UQ_ProductionIssueRequests_IssueNo')
   CREATE UNIQUE INDEX UQ_ProductionIssueRequests_IssueNo ON dbo.ProductionIssueRequests(IssueNo) WHERE IssueNo IS NOT NULL;
