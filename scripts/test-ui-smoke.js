@@ -57,6 +57,7 @@ async function main() {
   }
 
   const pickHtml = await fs.readFile(path.join(publicRoot, 'desktop', 'pick.html'), 'utf8');
+  const loadHtml = await fs.readFile(path.join(publicRoot, 'desktop', 'load.html'), 'utf8');
   const batchScript = await fs.readFile(path.join(publicRoot, 'js', 'fg-pick-batch.js'), 'utf8');
   const pickPackEntry = await fs.readFile(path.join(publicRoot, 'js', 'pick-pack-entry.js'), 'utf8');
   const formContrast = await fs.readFile(path.join(publicRoot, 'css', 'form-contrast.css'), 'utf8');
@@ -81,8 +82,14 @@ async function main() {
   if (!transferHtml.includes('warehouse-deliveries.js?v=20261128-rm-replenishment-1') || !warehouseDeliveryScript.includes('rmReplenishmentContext') || !warehouseDeliveryScript.includes("document.getElementById('shipDestinationWh').value=String(ctx.destinationWhId)") || !warehouseDeliveryScript.includes('เติม RM ตาม BOM')) {
     assetFailures.push('RM replenishment should prefill the warehouse transfer page with the chosen source, destination, SKU, and shortage context.');
   }
-  if (!pickHtml.includes('fg-pick-batch.js?v=20261123-fg-compact-layout-2')) {
+  if (!pickHtml.includes('fg-pick-batch.js?v=20261203-confirm-pick-create-delivery-2')) {
     assetFailures.push('PICK page cache version does not reference the current FG batch UI.');
+  }
+  if (!pickHtml.includes('pickCustomerDelivery') || !pickingScript.includes('nav=typeof wmsNavigation') || !pickingScript.includes('createCustomerDeliveryFromPick') || !loadHtml.includes('id="shipStockTitle"') || !loadHtml.includes('id="shipStockHint"') || !warehouseDeliveryScript.includes('เมื่อเตรียมส่ง ระบบจะย้ายสินค้าไป OUT')) {
+    assetFailures.push('PICK-to-delivery should expose the permitted handoff and explain category-specific source locations.');
+  }
+  if (!loadHtml.includes('warehouse-deliveries.js?v=20261203-pick-delivery-storage-search-4') || !warehouseDeliveryScript.includes('deliveryStockZoneAllowed(s)') || !warehouseDeliveryScript.includes("fromPick&&['PKG','SEMI'].includes(category)") || !warehouseDeliveryScript.includes('สินค้า PKG / Semi ต้องเริ่มจาก PICK')) {
+    assetFailures.push('PICK-to-customer delivery should allow additional PKG/SEMI lines from storage while preserving OUT-only rules for other customer delivery flows.');
   }
   if (!pickHtml.includes('fg-pick-lean.css?v=20261123-compact-warehouse-cards-2') || !batchScript.includes('if(batch&&!batch.lines.length)') || !batchScript.includes('batch?.lines?.length?localStorage.setItem')) {
     assetFailures.push('FG PICK should use the lean layout and avoid persisting empty batch drafts.');
@@ -90,7 +97,7 @@ async function main() {
   if (!pickHtml.includes('pick-pack-entry.js?v=20261123-pick-no-fg-pack-fields-1') || pickPackEntry.includes('WmsPacking.mount(input,fgPickState.product.ProductId)') || !pickPackEntry.includes('if(input)WmsPacking.clear(input)') || !pickPackEntry.includes('WmsPacking.mount(input,pickSelected.ProductId)')) {
     assetFailures.push('FG PICK should keep direct quantity entry without the extra packaging panel; PKG/SEMI helper stays available.');
   }
-  if (!pickHtml.includes('warehouse-picking.js?v=20261128-issue-handover-2') || !pickHtml.includes('rm-picking.js?v=20261127-production-issue-2') || !pickHtml.includes('production-issue-pick.css?v=20261128-issue-handover-1') || !pickHtml.includes('fg-picking-ui.js?v=20261123-fg-dialog-no-header-x-1') || fgPickingUi.includes('class="btn-close" onclick="closeFGPickDialog()"') || !pickHtml.includes('pick-lean.css?v=20261123-pack-semi-compact-3') || !pickHtml.includes('picking-shared-ui.js?v=20261123-pack-semi-lean-flow-1') || !pickingScript.includes('สต๊อกพร้อมเบิก') || !pickingScript.includes("'/api/picking?type='+encodeURIComponent(type)") || pickingScript.includes('<th>ประเภท</th><th>ต้องเบิก</th><th>สต๊อกพร้อมเบิก</th>') || !pickingScript.includes('ISSUE-HOLD') || !pickingScript.includes('/handover') || !pickingScript.includes('/api/production-issues/staging')) {
+  if (!pickHtml.includes('warehouse-picking.js?v=20261203-pick-customer-delivery-2') || !pickHtml.includes('rm-picking.js?v=20261127-production-issue-2') || !pickHtml.includes('production-issue-pick.css?v=20261128-issue-handover-1') || !pickHtml.includes('fg-picking-ui.js?v=20261123-fg-dialog-no-header-x-1') || fgPickingUi.includes('class="btn-close" onclick="closeFGPickDialog()"') || !pickHtml.includes('pick-lean.css?v=20261123-pack-semi-compact-3') || !pickHtml.includes('picking-shared-ui.js?v=20261123-pack-semi-lean-flow-1') || !pickingScript.includes('สต๊อกพร้อมเบิก') || !pickingScript.includes("'/api/picking?type='+encodeURIComponent(type)") || pickingScript.includes('<th>ประเภท</th><th>ต้องเบิก</th><th>สต๊อกพร้อมเบิก</th>') || !pickingScript.includes('ISSUE-HOLD') || !pickingScript.includes('/handover') || !pickingScript.includes('/api/production-issues/staging')) {
     assetFailures.push('PICK page should load current assets and render warehouse-scoped production issue stock availability.');
   }
   const issuePickCss = await fs.readFile(path.join(publicRoot, 'css', 'production-issue-pick.css'), 'utf8');
