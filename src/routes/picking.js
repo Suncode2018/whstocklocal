@@ -2,6 +2,8 @@ const pickCan=(req,type,action='VIEW')=>req.navigation?.user.Role==='ADMIN'||!!r
 const express=require('express'),jwt=require('jsonwebtoken'),{randomUUID}=require('crypto');
 const {poolPromise,sql}=require('../config/db');const router=express.Router();
 const {fifoSort,availableFGLots,allocateFGLots,canonicalLotLines}=require('../services/picking-fifo');
+const {parsePickingWarehouseStocks}=require('../services/picking-search-warehouses');
+const {formatPickingPackEquivalents}=require('../services/picking-pack-equivalents');
 const warehouseScope=require('../middleware/warehouse-scope');
 const fail=(status,message)=>{const e=new Error(message);e.status=status;throw e};
 const access=require('../middleware/access');
@@ -26,6 +28,87 @@ router.get('/history',async(req,res)=>{try{
  res.set('Cache-Control','no-store').json({success:true,total:r.recordsets[0][0].Total,today:r.recordsets[1][0].TodayCount,data:r.recordsets[2]});
  }catch(e){error(res,e)}});
 router.use('/fg-batch',require('./picking-fg-batch')(balances));
+// Step 1 of the revised PICK flow: search the authorized product catalog first.
+// This endpoint is read-only; selecting a result does not reserve or move stock.
+router.get('/search',async(req,res)=>{try{
+ const search=String(req.query.search||'').trim(),mode=String(req.query.mode||'code'),category=String(req.query.category||'').toUpperCase(),stockStatus=String(req.query.stockStatus||'available'),clinic=String(req.query.clinic||''),masterStatus=String(req.query.masterStatus||'ready');
+ if(search.length<2||search.length>100||!['code','reference','name','barcode'].includes(mode)||stockStatus!=='available'||!['','yes','no'].includes(clinic)||masterStatus!=='ready')fail(400,'การค้นหาเบิกต้องเลือกคำค้น หมวดสินค้า และใช้เฉพาะสินค้าที่เปิดใช้งานพร้อมมีสต๊อก');
+ if(!category)fail(400,'เลือกหมวดสินค้าก่อนค้นหา');
+ const allTypes=['RM','PKG','SEMI','FG'],allowedTypes=allTypes.filter(type=>pickCan(req,type));
+ if(!allowedTypes.length)fail(403,'ไม่มีสิทธิ์ค้นหาสินค้าสำหรับเบิก');
+ if(!allowedTypes.includes(category))fail(403,'ไม่มีสิทธิ์ค้นหาสินค้าในหมวดนี้');
+ const pool=await poolPromise,request=pool.request().input('Search',sql.NVarChar(100),search).input('Mode',sql.VarChar(12),mode).input('Category',sql.VarChar(8),category).input('StockStatus',sql.VarChar(12),stockStatus).input('Clinic',sql.VarChar(3),clinic).input('MasterStatus',sql.VarChar(12),masterStatus);
+ allowedTypes.forEach((type,index)=>request.input('Type'+index,sql.VarChar(8),type));
+ const typeParams=allowedTypes.map((_,index)=>'@Type'+index).join(',');
+ const whScope=warehouseScope.predicate(req,'s.whid');
+ const result=await request.query(`
+ WITH StockByLocation AS (
+   SELECT s.whid,s.ProductId,s.LocationCode,UPPER(loc.Zone) Zone,SUM(s.Quantity) Quantity,
+     COALESCE((SELECT SUM(l.Quantity-l.MovedQuantity) FROM dbWMS.dbo.StoragePlans h JOIN dbWMS.dbo.StoragePlanLines l ON l.PlanId=h.PlanId WHERE h.Status='OPEN' AND h.WhId=s.whid AND h.ProductId=s.ProductId AND h.FromLocationCode=s.LocationCode),0)+
+     COALESCE((SELECT SUM(dl.Quantity) FROM dbWMS.dbo.DeliveryLines dl JOIN dbWMS.dbo.DeliveryOrders dh ON dh.DeliveryId=dl.DeliveryId WHERE dh.Status='DRAFT' AND dh.WhId=s.whid AND dl.ProductId=s.ProductId AND dl.LocationCode=s.LocationCode),0) ReservedQuantity
+   FROM dbWMS.dbo.tblStock s JOIN dbMaster.dbo.Locations loc ON loc.whid=s.whid AND loc.LocationCode=s.LocationCode AND loc.IsActive=1
+   WHERE ${whScope} AND UPPER(loc.Zone) IN('A','B','STORAGE','DAMAGE') GROUP BY s.whid,s.ProductId,s.LocationCode,UPPER(loc.Zone)
+ ), ProductStock AS (
+   SELECT ProductId,SUM(CASE WHEN Zone<>'DAMAGE' THEN Quantity ELSE 0 END) UsableQuantity,
+     SUM(CASE WHEN Zone<>'DAMAGE' THEN CASE WHEN Quantity>ReservedQuantity THEN Quantity-ReservedQuantity ELSE 0 END ELSE 0 END) AvailableQuantity
+   FROM StockByLocation GROUP BY ProductId
+ ), Candidates AS (
+   SELECT p.ProductId,p.ProductCode,p.ProductName,p.ThaiName,p.Barcode,p.Nickname,p.ProductName1,p.ProductName2,p.ProID1,p.ProID2,p.ProID3,p.ProID4,
+     p.CategoryId,CASE WHEN UPPER(c.CategoryCode)='PACK' THEN 'PKG' ELSE UPPER(c.CategoryCode) END CategoryCode,c.CategoryName,
+     COALESCE(NULLIF(UPPER(p.MasterStatus),''),CASE WHEN p.IsActive=1 THEN 'READY' ELSE 'INACTIVE' END) MasterStatus,
+     p.IsActive,p.AllowClinicDelivery,COALESCE(p.MinStock,0) MinStock,COALESCE(u.UnitCode,p.PackageType,N'') UOM,
+     COALESCE(s.UsableQuantity,0) UsableQuantity,COALESCE(s.AvailableQuantity,0) AvailableQuantity,
+     pack.PackVersionId,pack.VersionNo,pack.StockUnitId,pack.StockUnitLabel,pack.InnerPackUnit,pack.UnitsPerInnerPack,
+     pack.PackUnit,pack.UnitsPerPack,pack.OuterPackUnit,pack.PacksPerOuter,pack.PackTestFingerprint,pack.PackTestPassedAt,
+     (SELECT sb.whid,wh.whname,wh.whdescription,
+       SUM(CASE WHEN sb.Zone<>'DAMAGE' AND sb.Quantity>sb.ReservedQuantity THEN sb.Quantity-sb.ReservedQuantity WHEN sb.Zone<>'DAMAGE' THEN 0 ELSE 0 END) AvailableQuantity
+      FROM StockByLocation sb JOIN dbMaster.dbo.tblWH wh ON wh.whid=sb.whid
+      WHERE sb.ProductId=p.ProductId GROUP BY sb.whid,wh.whname,wh.whdescription
+      HAVING SUM(CASE WHEN sb.Zone<>'DAMAGE' AND sb.Quantity>sb.ReservedQuantity THEN sb.Quantity-sb.ReservedQuantity ELSE 0 END)>0
+      ORDER BY sb.whid FOR JSON PATH) WarehouseStocks
+   FROM dbMaster.dbo.tblProducts p JOIN dbMaster.dbo.tblCategories c ON c.CategoryId=p.CategoryId
+   LEFT JOIN dbMaster.dbo.tblUnits u ON u.UnitId=p.UnitId LEFT JOIN ProductStock s ON s.ProductId=p.ProductId
+   OUTER APPLY(SELECT TOP(1) v.PackVersionId,v.VersionNo,v.StockUnitId,v.StockUnitLabel,v.InnerPackUnit,v.UnitsPerInnerPack,
+       v.PackUnit,v.UnitsPerPack,v.OuterPackUnit,v.PacksPerOuter,v.PackTestFingerprint,v.PackTestPassedAt
+     FROM dbMaster.dbo.tblProductPackVersions v
+     WHERE v.ProductId=p.ProductId AND v.StockUnitId=p.UnitId AND v.IsActive=1 AND v.IsDeleted=0
+     ORDER BY v.EffectiveFrom DESC,v.VersionNo DESC) pack
+   WHERE CASE WHEN UPPER(c.CategoryCode)='PACK' THEN 'PKG' ELSE UPPER(c.CategoryCode) END IN (${typeParams})
+ )
+ SELECT TOP (200) * FROM Candidates p
+ WHERE p.CategoryCode=@Category AND p.IsActive=1 AND p.MasterStatus='READY' AND p.AvailableQuantity>0
+   AND (@Clinic='' OR (CASE WHEN p.AllowClinicDelivery=1 THEN 'yes' ELSE 'no' END)=@Clinic)
+   AND (@MasterStatus='' OR (@MasterStatus='ready' AND p.MasterStatus='READY') OR (@MasterStatus='draft' AND p.MasterStatus='DRAFT') OR (@MasterStatus='inactive' AND p.MasterStatus='INACTIVE'))
+   AND (@StockStatus='' OR (@StockStatus='available' AND p.AvailableQuantity>0) OR (@StockStatus='empty' AND p.AvailableQuantity<=0) OR (@StockStatus='low' AND p.MinStock>0 AND p.AvailableQuantity<p.MinStock))
+   AND ((@Mode='code' AND p.ProductCode LIKE N'%'+@Search+N'%')
+     OR (@Mode='reference' AND (p.ProID1 LIKE N'%'+@Search+N'%' OR p.ProID2 LIKE N'%'+@Search+N'%' OR p.ProID3 LIKE N'%'+@Search+N'%' OR p.ProID4 LIKE N'%'+@Search+N'%'))
+     OR (@Mode='name' AND (p.ProductName LIKE N'%'+@Search+N'%' OR p.ThaiName LIKE N'%'+@Search+N'%' OR p.Nickname LIKE N'%'+@Search+N'%' OR p.ProductName1 LIKE N'%'+@Search+N'%' OR p.ProductName2 LIKE N'%'+@Search+N'%'))
+     OR (@Mode='barcode' AND p.Barcode LIKE N'%'+@Search+N'%'))
+ ORDER BY CASE WHEN p.ProductCode=@Search THEN 0 ELSE 1 END,p.ProductCode;
+ SELECT CategoryId,CategoryCode,CategoryName FROM dbMaster.dbo.tblCategories WHERE CASE WHEN UPPER(CategoryCode)='PACK' THEN 'PKG' ELSE UPPER(CategoryCode) END IN (${typeParams}) ORDER BY CategoryName;`);
+ const categories=result.recordsets[1].map(row=>({...row,CategoryCode:String(row.CategoryCode).toUpperCase()==='PACK'?'PKG':String(row.CategoryCode).toUpperCase()})).filter(row=>allowedTypes.includes(row.CategoryCode));
+ const packPolicy=require('../services/product-pack-version-policy');
+ const data=result.recordsets[0].map(row=>{
+  let packingVersion=null;
+  try{if(row.PackVersionId&&row.PackTestPassedAt&&row.PackTestFingerprint){packPolicy.assertPassedTest(row,row.UOM);packingVersion={VersionNo:row.VersionNo,StockUnitLabel:row.StockUnitLabel||row.UOM,InnerPackUnit:row.InnerPackUnit,UnitsPerInnerPack:row.UnitsPerInnerPack,PackUnit:row.PackUnit,UnitsPerPack:row.UnitsPerPack,OuterPackUnit:row.OuterPackUnit,PacksPerOuter:row.PacksPerOuter}}}catch{}
+  const warehouseStocks=parsePickingWarehouseStocks(row.WarehouseStocks).map(warehouse=>({...warehouse,PackEquivalents:formatPickingPackEquivalents(warehouse.AvailableQuantity,packingVersion,row.UOM)}));
+  return {...row,WarehouseStocks:warehouseStocks,PackingVersion:packingVersion,PackEquivalents:formatPickingPackEquivalents(row.AvailableQuantity,packingVersion,row.UOM)};
+ });
+ res.set('Cache-Control','no-store').json({success:true,data,categories,limit:200,truncated:data.length===200});
+}catch(e){error(res,e)}});
+// Read-only warehouse detail used by PICK Step 1. Enforce both category and warehouse access.
+router.get('/search/:productId/warehouses/:whid',async(req,res)=>{try{
+ const productId=Number(req.params.productId),whid=Number(req.params.whid),type=String(req.query.category||'').toUpperCase();
+ if(!Number.isInteger(productId)||productId<=0||!Number.isInteger(whid)||whid<=0||!['RM','PKG','SEMI','FG'].includes(type))fail(400,'ระบุสินค้า คลัง และหมวดสินค้าให้ถูกต้อง');
+ if(!pickCan(req,type))fail(403,'ไม่มีสิทธิ์ดูสต๊อกหมวดสินค้านี้');
+ if(!warehouseScope.has(req,whid))fail(403,'ไม่มีสิทธิ์ดูคลังนี้');
+ const pool=await poolPromise,r=await pool.request().input('Wh',sql.Int,whid).input('Product',sql.Int,productId).input('Type',sql.VarChar(8),type).query(`${balances} AND s.whid=@Wh AND s.ProductId=@Product AND CASE WHEN UPPER(c.CategoryCode)='PACK' THEN 'PKG' ELSE UPPER(c.CategoryCode) END=@Type AND COALESCE(NULLIF(UPPER(p.MasterStatus),''),CASE WHEN p.IsActive=1 THEN 'READY' ELSE 'INACTIVE' END)='READY' ORDER BY s.LocationCode`);
+ const stock=r.recordset.map(row=>({...row,AvailableQuantity:row.IsDamage?0:Math.max(0,Number(row.Quantity)-Number(row.ReservedQuantity))}));
+ const lots=stock.length?await require('../services/stock-lot-details').load(pool,sql,productId,stock):[];
+ const detail=await pool.request().input('Wh',sql.Int,whid).input('Product',sql.Int,productId).input('Type',sql.VarChar(8),type).query(`SELECT TOP(1) wh.whid,wh.whname,wh.whdescription,p.ProductCode,p.ProductName,COALESCE(NULLIF(p.ThaiName,N''),p.Nickname,p.ProductName) ThaiName,COALESCE(u.UnitCode,p.PackageType,N'') UOM,c.CategoryCode,c.CategoryName FROM dbMaster.dbo.tblWH wh JOIN dbMaster.dbo.tblProducts p ON p.ProductId=@Product JOIN dbMaster.dbo.tblCategories c ON c.CategoryId=p.CategoryId LEFT JOIN dbMaster.dbo.tblUnits u ON u.UnitId=p.UnitId WHERE wh.whid=@Wh AND p.IsActive=1 AND COALESCE(NULLIF(UPPER(p.MasterStatus),''),'READY')='READY' AND CASE WHEN UPPER(c.CategoryCode)='PACK' THEN 'PKG' ELSE UPPER(c.CategoryCode) END=@Type`).then(x=>x.recordset[0]);
+ if(!detail)fail(404,'ไม่พบสินค้าในคลังนี้');
+ res.set('Cache-Control','no-store').json({success:true,warehouse:detail,stock,lots});
+}catch(e){error(res,e)}});
 router.get('/fg-search',async(req,res)=>{try{if(!pickCan(req,'FG'))fail(403,'ไม่มีสิทธิ์ค้นหา FG');const search=String(req.query.search||'').trim();if(search.length<2||search.length>100)fail(400,'ค้นหาอย่างน้อย 2 ตัวอักษร และไม่เกิน 100 ตัว');const pool=await poolPromise,r=await pool.request().input('Search',sql.NVarChar(100),search).query(balances.replace('SELECT s.whid','SELECT TOP (500) s.whid').replace("AND s.Quantity>0","AND s.Quantity>0 AND "+require('../middleware/warehouse-scope').predicate(req,'s.whid')+" AND UPPER(c.CategoryCode)='FG' AND (p.ProductCode LIKE N'%'+@Search+N'%' OR p.ProductName LIKE N'%'+@Search+N'%' OR p.ThaiName LIKE N'%'+@Search+N'%' OR p.Barcode LIKE N'%'+@Search+N'%')"));res.set('Cache-Control','no-store').json({success:true,stock:r.recordset.map(s=>({...s,AvailableQuantity:s.IsDamage?0:Math.max(0,s.Quantity-s.ReservedQuantity)}))})}catch(e){error(res,e)}});router.get('/fg-lots',async(req,res)=>{try{
  if(!pickCan(req,'FG'))fail(403,'ไม่มีสิทธิ์ดูการเบิก FG');
  const whid=Number(req.query.whid),productId=Number(req.query.productId),locationCode=String(req.query.locationCode||'');
