@@ -22,7 +22,7 @@ module.exports = balances => {
           typeof line.fromLocationCode !== 'string' || !line.fromLocationCode || line.fromLocationCode.length > 50 ||
           typeof line.toLocationCode !== 'string' || !line.toLocationCode || line.toLocationCode.length > 50 ||
           typeof line.requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(line.requestId) ||
-          !['number', 'string'].includes(typeof line.quantity) || !/^[0-9]{1,12}(?:\.[0-9]{1,2})?$/.test(String(line.quantity)) || Number(line.quantity) <= 0 ||
+          !['number', 'string'].includes(typeof line.quantity) || !/^[0-9]{1,12}(?:\.[0-9]{1,2})?$/.test(String(line.quantity)) || !Number.isInteger(Number(line.quantity)) || Number(line.quantity) <= 0 ||
           typeof line.referenceNo !== 'string' || !line.referenceNo.trim() || line.referenceNo.length > 60 ||
           typeof line.note !== 'string' || line.note.length > 255) fail(400, 'กรุณาตรวจสินค้า Location จำนวน และเลขชุดเบิกให้ครบ');
         if (requestIds.has(line.requestId.toLowerCase())) fail(400, 'มีรหัสคำขอซ้ำในชุดเบิก');
