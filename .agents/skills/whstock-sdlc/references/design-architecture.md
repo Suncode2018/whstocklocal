@@ -15,9 +15,18 @@ Read this reference for architecture, database, API, or UI design changes. Inspe
 - For migrations, state the data compatibility, execution order, and rollback or recovery path. Do not execute a migration or write stock data unless requested.
 - For inventory flows, preserve stock invariants and ANA/LOT provenance across receive, pick, transfer, cancellation, and putaway. Do not invent provenance when history is unknown.
 
+### Distribution-center master
+
+- Keep the stable DC code, source/original DC name, display short name, customer label, active state, and revision as separate fields. Preserve the source name when a short name is added or changed.
+- Put the master in MSSQL using an idempotent script under `mssql/`; seed only codes and names confirmed by the user. Do not derive or rename a source DC name from its short name.
+- If the customer is not present in `T999000090`, do not invent its customer code, tax ID, address, or customer type. Store a clearly named customer label on the DC master until a customer-master relationship is explicitly designed and verified.
+- Keep an audit trail for create/edit operations with actor, action, before/after values, and T999000113. Use optimistic revision checks for edits. Deactivate records instead of hard deleting referenced master data.
+- When extending an existing DC schema, make the migration idempotent and avoid overwriting non-empty user-maintained values on rerun. Separate DDL and seed batches when SQL Server needs a compile boundary (for example, after adding a column referenced by a later statement).
+
 ## API design
 
 - Follow existing `/api/...` route patterns and shared authentication, navigation authorization, warehouse scope, and product scope middleware.
+- DC master reads and writes are ADMIN-only. Register the menu in the shared navigation catalog, map it in the navigation guard, and enforce authorization in the API route as well as the UI. Do not rely on a hidden button as access control.
 - Validate and bound query/body inputs. Keep response shapes and Thai error messaging consistent with nearby endpoints; use status codes that distinguish invalid input, missing permission, conflict, and server failure.
 - For reports, support explicit filters and bounded pagination where result sets may grow. Keep CSV filters/permissions aligned with the on-screen query and make large exports an explicit user action.
 - Avoid breaking established clients; if a response contract must change, find and update all consumers in desktop, admin, and handheld interfaces.

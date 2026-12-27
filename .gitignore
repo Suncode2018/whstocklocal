@@ -32,6 +32,7 @@ desktop.ini
 *.swp
 
 # T999000022 directories & exports
+/work/
 temp/
 tmp/
 *.xlsx

@@ -9,6 +9,7 @@ Read this reference when the request includes testing, review, deployment, or de
 - `npm test` runs Node test discovery under `tests/`.
 - Database integration commands are explicit: `npm run test:db`, `npm run test:master-data:db`, and `npm run test:locations:db`. Inspect each test's setup first: it may write T999000100 rows to local SQL and attempt cleanup. Run only when requested and when the target database is appropriate.
 - For UI changes, use browser verification when the user asks for it; static smoke checks do not prove interactive behavior, so disclose that limitation when browser checks were not requested. For quantity/ANA/LOT changes, cover applicable partial, mixed, unknown-provenance, duplicate, cancellation, and retry cases.
+- For DC master changes, run the migration only when the user requested it or authorized a disposable test database. Then read back the DC code/name/short name/customer/status rows, run JavaScript syntax checks and `npm run test:ui`, and open the Admin DC page in a browser to confirm the rendered rows and customer column. Report unrelated smoke failures separately; do not claim the full smoke suite passed when it did not.
 
 ## Review
 

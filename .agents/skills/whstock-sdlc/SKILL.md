@@ -26,6 +26,8 @@ For small isolated changes, the core flow is sufficient. For stock quantities, u
 
 For product units, packaging conversions, or packaging hierarchy changes, also follow [whstock-packaging-units](../whstock-packaging-units/SKILL.md). It defines the project's base-unit, optional-level, versioning, and T999000144 rules.
 
+For distribution-center master data, follow the DC-specific checks in [references/design-architecture.md](references/design-architecture.md) and [references/testing-release.md](references/testing-release.md). Keep the original DC name separate from its display short name, enforce ADMIN-only navigation and API access, and preserve audit history on edits.
+
 ## Project map
 
 - All full application HTML pages must load `/js/numeric-scroll-guard.js`. Mouse-wheel scrolling over numeric inputs must not step their values; retain native scrolling in pages and dialogs. The delegated guard must also cover dynamically created inputs. Preserve keyboard entry and numeric validation.

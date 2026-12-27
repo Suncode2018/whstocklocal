@@ -145,6 +145,17 @@ async function main() {
   if (!pickingRoute.includes("warehouseScope.predicate(req,'s.whid')") || !pickingRoute.includes("warehouseScope.predicate(req,'wh.whid')")) {
     assetFailures.push('Pick inventory queries should filter warehouses in SQL before loading rows.');
   }
+  const fgPkgScript = await fs.readFile(path.join(publicRoot, 'js', 'fg-pkg-usage.js'), 'utf8');
+  const fgPkgRoute = await fs.readFile(path.join(root, 'src', 'routes', 'fg-pkg-usage.js'), 'utf8');
+  if (!adminHtml.includes('id="tab-fg-pkg-usage"') || !adminHtml.includes('id="pane-fg-pkg-usage"') || !adminHtml.includes('fg-pkg-usage.js?v=20261223-pk-label-5') || !adminHtml.includes("if (tab === 'fg-pkg-usage') { loadFGPKGOverview(); loadFGPKGUsage(); }") || !fgPkgScript.includes('after.fgq??after.FGQuantity') || !fgPkgRoute.includes('router.use(access.authenticate,access.admin)')) {
+    assetFailures.push('FG-PKG usage admin tab should load current script on tab open, render disable history quantities, and enforce ADMIN-only API access.');
+  }
+  const dcScript = await fs.readFile(path.join(publicRoot, 'js', 'distribution-centers.js'), 'utf8');
+  const dcRoute = await fs.readFile(path.join(root, 'src', 'routes', 'distribution-centers.js'), 'utf8');
+  const dcSql = await fs.readFile(path.join(root, 'mssql', 'DistributionCenters.sql'), 'utf8');
+  if (!adminHtml.includes('id="tab-distribution-centers"') || !adminHtml.includes('id="pane-distribution-centers"') || !adminHtml.includes('ลูกค้า</th>') || !adminHtml.includes('distribution-centers.js?v=20261227-dc-master-1') || !adminHtml.includes("if (tab === 'distribution-centers') loadDistributionCenters();") || !dcScript.includes('/api/distribution-centers') || !dcScript.includes('x.CustomerName') || !dcRoute.includes('router.use(access.authenticate,access.admin)') || !dcSql.includes('tblDistributionCenterAudit')) {
+    assetFailures.push('DC master UI should have an Admin menu, CRUD table, protected API, and audit-backed schema.');
+  }
   if (assetFailures.length) throw new Error(assetFailures.join('\n'));
   console.log(JSON.stringify({ success: true, appVersion: version.version, htmlPages: files.length, localJsCssReferences: assets, checkedRoot: version.root }, null, 2));
 }
