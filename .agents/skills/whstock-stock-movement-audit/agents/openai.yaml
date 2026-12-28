@@ -1,0 +1,4 @@
+interface:
+  display_name: "ตรวจสอบความเคลื่อนไหวสต๊อก"
+  short_description: "ตรวจยอดรับจ่าย พร้อม LOT, ANA, Location และเอกสารอ้างอิง"
+  default_prompt: "ใช้ $whstock-stock-movement-audit ตรวจการเคลื่อนไหวของ SKU ตามช่วงวันที่"

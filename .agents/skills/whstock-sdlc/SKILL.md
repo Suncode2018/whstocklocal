@@ -24,6 +24,8 @@ Use for changes in this repository. Scale the process to risk; routine work shou
 
 For small isolated changes, the core flow is sufficient. For stock quantities, units, ANA/LOT, receiving, picking, transfer, putaway, permissions, schema, or deployment, inspect all affected layers and use the applicable references.
 
+For changes to inventory reservation, deduction, receiving, or transfer concurrency, follow [whstock-stock-T999000147-safety](../whstock-stock-T999000147-safety/SKILL.md). For retrospective T999000100-delivery corrections, also follow [whstock-delivery-document-correction](../whstock-delivery-document-correction/SKILL.md); cancellation and stock reversal remain separate operations.
+
 For product units, packaging conversions, or packaging hierarchy changes, also follow [whstock-packaging-units](../whstock-packaging-units/SKILL.md). It defines the project's base-unit, optional-level, versioning, and T999000144 rules.
 
 For distribution-center master data, follow the DC-specific checks in [references/design-architecture.md](references/design-architecture.md) and [references/testing-release.md](references/testing-release.md). Keep the original DC name separate from its display short name, enforce ADMIN-only navigation and API access, and preserve audit history on edits.

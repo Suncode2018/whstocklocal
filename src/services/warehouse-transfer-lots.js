@@ -15,13 +15,22 @@ async function availability({whid,productId,locationCode,requestFactory}){
   SELECT COUNT_BIG(*) AS BlockedPlans FROM dbWMS.dbo.StoragePlans h
   JOIN dbWMS.dbo.StoragePlanLines l ON l.PlanId=h.PlanId
   WHERE h.Status='OPEN' AND h.WhId=@Wh AND h.ProductId=@Product AND h.FromLocationCode=@Location;
-  SELECT a.AnaNo,a.LotNo,SUM(a.Quantity) AS ReservedQuantity
-  FROM dbWMS.dbo.WarehouseTransferLotAllocations a
-  JOIN dbWMS.dbo.DeliveryLines l ON l.LineId=a.LineId
-  JOIN dbWMS.dbo.DeliveryOrders h ON h.DeliveryId=l.DeliveryId
-  WHERE h.Status='DRAFT' AND h.DeliveryType='WAREHOUSE' AND h.WhId=@Wh AND l.ProductId=@Product
-   AND COALESCE(NULLIF(l.OriginLocationCode,N''),l.LocationCode)=@Location
-  GROUP BY a.AnaNo,a.LotNo;`)).recordsets;
+  SELECT held.AnaNo,held.LotNo,SUM(held.ReservedQuantity) AS ReservedQuantity
+  FROM (
+   SELECT a.AnaNo,a.LotNo,a.Quantity AS ReservedQuantity
+   FROM dbWMS.dbo.WarehouseTransferLotAllocations a
+   JOIN dbWMS.dbo.DeliveryLines l ON l.LineId=a.LineId
+   JOIN dbWMS.dbo.DeliveryOrders h ON h.DeliveryId=l.DeliveryId
+   WHERE h.Status='DRAFT' AND h.DeliveryType='WAREHOUSE' AND h.WhId=@Wh AND l.ProductId=@Product
+    AND COALESCE(NULLIF(l.OriginLocationCode,N''),l.LocationCode)=@Location
+   UNION ALL
+   SELECT m.AnaNo,m.LotNo,m.Quantity
+   FROM dbWMS.dbo.LocationMoveOrders m
+   WHERE m.Status='OPEN' AND m.WhId=@Wh AND m.ProductId=@Product AND m.FromLocationCode=@Location
+  ) held GROUP BY held.AnaNo,held.LotNo;
+  SELECT COUNT_BIG(*) AS UnattributedOpenMoves FROM dbWMS.dbo.LocationMoveOrders
+  WHERE Status='OPEN' AND WhId=@Wh AND ProductId=@Product AND FromLocationCode=@Location
+   AND NULLIF(AnaNo,N'') IS NULL AND NULLIF(LotNo,N'') IS NULL;`)).recordsets;
  const source=stock[0]?.[0];
  if(!source)return {success:true,blocked:false,stockQuantity:0,lots:[]};
  const detail=await require('./stock-lot-details').load(pool,sql,productId,[source],request);
@@ -31,7 +40,7 @@ async function availability({whid,productId,locationCode,requestFactory}){
   byKey.delete(key);
   return {...row,ReservedQuantity:held/100,AvailableQuantity:Math.max(0,qty-held)/100,IsUnattributed:!!row.Unattributed||(!row.AnaNo&&!row.LotNo)};
  });
- const blocked=Number(stock[1]?.[0]?.BlockedDrafts||0)>0||Number(stock[2]?.[0]?.BlockedPlans||0)>0;
+ const blocked=Number(stock[1]?.[0]?.BlockedDrafts||0)>0||Number(stock[2]?.[0]?.BlockedPlans||0)>0||Number(stock[4]?.[0]?.UnattributedOpenMoves||0)>0;
  return {success:true,blocked,blockReason:blocked?'มีใบจองเดิมหรือแผนจัดเก็บที่ยังไม่ระบุ LOT กรุณาปิดงานเดิมก่อนเลือกล็อต':null,stockQuantity:Number(source.Quantity),lots};
 }
 

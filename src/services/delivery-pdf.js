@@ -75,10 +75,14 @@ function createDeliveryPdf(order,lines,formRevision=null){return new Promise((re
  const splitReferences=value=>String(value||'').split(/\r?\n|;|\s+(?=\d+\s*[.)])/).map(item=>item.trim()).filter(Boolean);
  const poReferences=splitReferences(order.PoNo),soReferences=splitReferences(order.SoNo);
  const referenceLines=[...(poReferences.length?['อ้างอิง : '+poReferences[0],...poReferences.slice(1)]:[]),...soReferences];
+ const lotLines=String(order.Note||'').split(/\r?\n/).filter(line=>/^\s*LOT:\s*/i.test(line));
+ const lotText=lotLines.map(line=>line.replace(/^\s*LOT:\s*/i,'').trim()).filter(Boolean).join('; ');
+ if(lotText){const invIndex=referenceLines.findIndex(line=>/\bINV\b/i.test(line));referenceLines.splice(invIndex>=0?invIndex+1:referenceLines.length,0,'Lot: '+lotText);}
  const reference=referenceLines.join('\n');
  const referenceWidth=columns[2]-columns[1]-14;
  const referenceRowHeight=reference?Math.max(32,height(reference,referenceWidth,8)+14):0;
- const note=['หมายเหตุ / REMARK : '+text(order.Note||'-'),'ขนส่ง : '+text(order.Carrier||'-')+(order.VehicleNo?' · ทะเบียน '+text(order.VehicleNo):''),order.T999000046?'Tracking : '+text(order.T999000046):'',order.Cartons?'จำนวนหีบห่อ : '+text(order.Cartons):''].filter(Boolean).join('\n');
+ const remarkText=String(order.Note||'').split(/\r?\n/).filter(line=>!/\s*LOT:\s*/i.test(line)).join('\n').trim();
+ const note=['หมายเหตุ / REMARK : '+text(remarkText||'-'),'ขนส่ง : '+text(order.Carrier||'-')+(order.VehicleNo?' · ทะเบียน '+text(order.VehicleNo):''),order.T999000046?'Tracking : '+text(order.T999000046):'',order.Cartons?'จำนวนหีบห่อ : '+text(order.Cartons):''].filter(Boolean).join('\n');
  const totals=['รวมเป็นเงิน / TOTAL','หักส่วนลด / DISCOUNT','จำนวนเงินหลังหักส่วนลด / GRAND TOTAL','จำนวนภาษีมูลค่าเพิ่ม / VAT','ราคาสินค้า / SUB TOTAL'];
  const summaryHeight=Math.max(85,height(note,280,9)+14);
  const ownershipNotice='สินค้าในใบส่งของนี้ แม้จะได้มอบให้แก่ผู้ซื้อแล้วก็คงเป็นสินทรัพย์ของผู้ขาย จนกว่าผู้ซื้อจะได้ชำระเงินเรียบร้อยแล้ว';

@@ -2,6 +2,7 @@ const express = require('express');
 const { randomUUID } = require('crypto');
 const { poolPromise, sql } = require('../config/db');
 const { allocateFGLots, availableFGLots } = require('../services/picking-fifo');
+const stockLocks = require('../services/stock-T999000147-locks');
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const canConfirm = req => req.navigation?.user.Role === 'ADMIN' || !!req.navigation && require('../config/navigation').catalog.some(c =>
@@ -34,11 +35,15 @@ module.exports = balances => {
       tx = new sql.T999000048(pool);
       await tx.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
       const rq = () => new sql.Request(tx);
+      const lockedWarehouses = await stockLocks.lockWarehouses(rq, lines.map(line => line.whid));
+      if (lockedWarehouses.size !== new Set(lines.map(line => line.whid)).size) fail(400, 'ไม่พบคลัง');
+      await stockLocks.lockStockRows(rq, lines.flatMap(line => [
+        { whid: line.whid, productId: line.productId, locationCode: line.fromLocationCode },
+        { whid: line.whid, productId: line.productId, locationCode: line.T999000120Code }
+      ]));
       const results = [];
 
       for (const line of lines) {
-        const wh = (await rq().input('Wh', sql.Int, line.whid).query('SELECT whid FROM dbMaster.dbo.tblWH WITH(UPDLOCK,HOLDLOCK) WHERE whid=@Wh')).recordset[0];
-        if (!wh) fail(400, 'ไม่พบคลัง');
         const prior = (await rq().input('Key', sql.UniqueIdentifier, line.requestId).query('SELECT * FROM dbWMS.dbo.PickOperations WITH(UPDLOCK,HOLDLOCK) WHERE RequestId=@Key')).recordset[0];
         const note = line.note.trim();
         if (prior) {

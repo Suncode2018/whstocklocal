@@ -51,3 +51,6 @@ tmp/
 
 # Local service runtime output
 createport/logs/
+
+# Local-only 7-11 product mapping (contains customer product codes and barcodes)
+/.agents/skills/whstock-delivery-document-correction/local-7-11-product-reference.md

@@ -1,9 +1,8 @@
 function fifoSort(rows) {
   return [...rows].sort((a, b) => {
-    const au = !!a.Unattributed, bu = !!b.Unattributed;
-    if (au !== bu) return au ? 1 : -1;
-    const ad = a.ReceivedAt ? new Date(a.ReceivedAt).getTime() : Number.MAX_SAFE_INTEGER;
-    const bd = b.ReceivedAt ? new Date(b.ReceivedAt).getTime() : Number.MAX_SAFE_INTEGER;
+    // User-approved issue order: lots without a receipt date first, then dated lots oldest-first.
+    const ad = a.ReceivedAt ? new Date(a.ReceivedAt).getTime() : Number.NEGATIVE_INFINITY;
+    const bd = b.ReceivedAt ? new Date(b.ReceivedAt).getTime() : Number.NEGATIVE_INFINITY;
     return ad - bd || String(a.LotNo || '').localeCompare(String(b.LotNo || '')) || String(a.AnaNo || '').localeCompare(String(b.AnaNo || ''));
   });
 }

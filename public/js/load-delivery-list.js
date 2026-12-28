@@ -14,7 +14,7 @@ window.renderDeliveryOrders=async function(){
  const seq=++s.sequence;document.getElementById('shipPrevious').disabled=true;document.getElementById('shipNext').disabled=true;body.innerHTML='<tr><td colspan="4" class="text-center py-4">กำลังโหลดใบส่ง…</td></tr>';
  try{const query=new URLSearchParams({category:deliveryCategory,type:deliveryType,tab:s.tab,page:s.page,search:s.search,status:s.status,from:s.from,to:s.to});const result=await deliveryApi('/list?'+query);if(seq!==s.sequence)return;deliveryData.orders=result.data;
   document.getElementById('shipT999000033').T999000101=result.counts.today;document.getElementById('shipOpenCount').T999000101=result.counts.open;
-  document.getElementById('shipListStatus').T999000101=s.tab==='today'?'ใบส่งที่สร้างวันนี้ '+wmsDate(shipToday()):s.tab==='open'?'ร่างและใบส่งที่รอผู้รับ รวมวันก่อนหน้า':'ใบส่งที่สร้าง '+wmsDate(s.from)+(s.from===s.to?'':' ถึง '+wmsDate(s.to));
+  document.getElementById('shipListStatus').T999000101=s.tab==='today'?'ใบส่งที่สร้างวันนี้ '+wmsDate(shipToday()):s.tab==='open'?'ร่างและใบส่งที่รอผู้รับ รวมวันก่อนหน้า':'ใบส่งวันที่ '+wmsDate(s.from)+(s.from===s.to?'':' ถึง '+wmsDate(s.to));
   renderDeliveryOrdersBase();applyDeliveryOrderActionPermissions(body);
   document.getElementById('shipPageInfo').T999000101=`${result.total} ใบส่ง · หน้า ${s.page} / ${Math.max(1,Math.ceil(result.total/25))}`;document.getElementById('shipPrevious').disabled=s.page<=1;document.getElementById('shipNext').disabled=s.page*25>=result.total;
  }catch(e){if(seq!==s.sequence)return;body.innerHTML='<tr><td colspan="4" class="text-center text-danger py-4">'+shipEsc(e.message)+'</td></tr>';document.getElementById('shipPageInfo').T999000101='';}

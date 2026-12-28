@@ -5,13 +5,13 @@ const { actionForRequest } = require('../src/config/menu-actions');
 
 const receivedAt = day => new Date(`2026-01-${String(day).padStart(2, '0')}T00:00:00.000Z`);
 
-test('FG FIFO assigns oldest attributed lots first and leaves unknown provenance last', () => {
+test('FG FIFO assigns lots without receipt dates first, then dated lots oldest-first', () => {
   const rows = [
     { LotNo: 'NEW', Quantity: 100, ReceivedAt: receivedAt(2) },
-    { LotNo: 'UNKNOWN', Quantity: 50, Unattributed: true },
+    { LotNo: 'UNDATED', Quantity: 50, ReceivedAt: null },
     { LotNo: 'OLD', Quantity: 100, ReceivedAt: receivedAt(1) }
   ];
-  assert.deepEqual(allocateFGLots(availableFGLots(rows, 0), 150).map(x => [x.LotNo, x.Quantity]), [['OLD', 100], ['NEW', 50]]);
+  assert.deepEqual(allocateFGLots(availableFGLots(rows, 0), 150).map(x => [x.LotNo, x.Quantity]), [['UNDATED', 50], ['OLD', 100]]);
 });
 
 test('reservations reduce oldest lots before calculating what can be picked', () => {

@@ -1,0 +1,4 @@
+interface:
+  display_name: "WH Stock DAMAGE Move"
+  short_description: "Create DAMAGE locations and move stock safely"
+  default_prompt: "Use $whstock-damage-location-move to inspect or move verified LOT stock into a DAMAGE Location through SQL."
