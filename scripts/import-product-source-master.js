@@ -3,7 +3,7 @@ const fs=require('fs'),path=require('path');require('dotenv').config({path:path.
 const {sql,poolPromise}=require('../src/config/db');
 async function run(){const pool=await poolPromise;let tx;try{
  await pool.request().query(fs.readFileSync(path.join(__dirname,'../mssql/ProductSourceMaster.sql'),'utf8'));
- const data=JSON.parse(fs.readFileSync(path.join(__dirname,'../mssql/data/product-source-master.json'),'utf8'));
+ const dataPath=path.join(__dirname,'../mssql/data/product-source-master.json');if(!fs.existsSync(dataPath))throw Error('Local-only product source data missing; restore approved local file and keep it untracked');const data=JSON.parse(fs.readFileSync(dataPath,'utf8'));
  if(data.rows.length!==1636||new Set(data.rows.map(x=>x.sourceRow)).size!==data.rows.length)throw Error('Source row count invalid');
  tx=new sql.T999000048(pool);await tx.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);const q=()=>new sql.Request(tx);
  const prior=(await q().input('H',sql.Char(64),data.sourceHash).query('SELECT ImportId,SourceRowCount FROM dbo.tblProductMasterImports WITH(UPDLOCK,HOLDLOCK) WHERE SourceHash=@H')).recordset[0];

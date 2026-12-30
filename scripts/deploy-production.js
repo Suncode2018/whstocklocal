@@ -118,7 +118,7 @@ async function main() {
   console.log('====================================================');
   
   if (!fs.existsSync(SQL_FILE)) {
-    console.error('❌ ไม่พบไฟล์:', SQL_FILE);
+    console.error('❌ ไม่พบไฟล์ local-only สำหรับ deploy; กู้คืนจากแหล่งข้อมูลส่วนตัว:', SQL_FILE);
     process.exit(1);
   }
 

@@ -54,3 +54,20 @@ createport/logs/
 
 # Local-only 7-11 product mapping (contains customer product codes and barcodes)
 /.agents/skills/whstock-delivery-document-correction/local-7-11-product-reference.md
+
+# Local-only business/customer data removed from published history
+/mssql/CompanyMaster.sql
+/mssql/CustomerImport.sql
+/mssql/DistributionCenters.sql
+/mssql/complete_setup_inventory.sql
+/mssql/warehouse_inventory.sql
+/mssql/data/product-source-master.json
+/mssql/Production_Deploy_Fix.sql
+/mssql/ProductionIssueFormTemplates.sql
+/mssql/DeleteAllSKUs.sql
+/mssql/Delete_Reset_Stock_*.sql
+/mssql/Read_Reset_Stock_*.sql
+/mssql/ResetPackVersions_*.sql
+/mssql/ResetProduct_*.sql
+/mssql/ReverseInbound*.sql
+/mssql/ProductPackThreeLevels-README.md
