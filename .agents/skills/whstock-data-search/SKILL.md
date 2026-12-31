@@ -35,6 +35,8 @@ Do not require the user to name the Skill or repeat fields that can be resolved 
 ## Safety boundary
 
 - Read-only: do not insert, update, delete, create documents, post inventory, or change status.
+- For stock searches or exports that include DAMAGE locations, show total stock, non-DAMAGE stock, and DAMAGE stock separately. Identify each DAMAGE warehouse/location and quantity; do not present DAMAGE as ordinary available stock. Verify `total = non-DAMAGE + DAMAGE` within the same SKU and scope.
+- Search and export summaries must use the same scope and permissions. If an export or screen shows a total that includes DAMAGE, label the total and show DAMAGE separately; verify the sum against the same product, warehouse, and location filters.
 - Do not expose credentials or secret configuration values.
 - Keep customer/shipment-specific query results in the local response or approved local-only files. Do not add those values to shared Skills, README, tracked examples, or GitHub.
 - If the user asks to fix a record, stop this search workflow and use the correction or stock-safety Skill with the relevant evidence and T999000147 controls.

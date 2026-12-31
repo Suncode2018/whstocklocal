@@ -16,6 +16,28 @@ Use this skill to read annual physical stocktake files, compare them with curren
 - Query the product master in `dbMaster.dbo.T999000093` and its category in `dbMaster.dbo.T999000088`. Resolve base stock unit through `dbMaster.dbo.tblUnits`. Aggregate stock by `ProductId` before joining to products so location rows cannot duplicate master rows or quantities.
 - Use a read-only MSSQL connection and queries. Never post, adjust, or otherwise mutate stock as part of a stocktake comparison.
 
+## Adjustment review gate
+
+- Before any stock adjustment, inventory reset, or stock-related MSSQL update requested in the context of a stocktake, prepare and show the user a review summary first. Do not make the change in the same step as preparing that summary.
+- The summary must identify the exact product codes and names, warehouse and location, current quantity, proposed quantity, quantity change, units, and adjustment reason/reference. Include totals by warehouse and an overall total. Explicitly call out DAMAGE locations and any LOT / ANA / packaging-version effects.
+- State which items or locations are excluded, including anything the user said not to update. Do not silently broaden the scope to other warehouses, SKUs, locations, or related product codes.
+- Wait for the user's explicit go-ahead after presenting the concrete summary. A general request to summarize, prepare, or review is not authorization to execute the adjustment.
+- After approval, re-read current MSSQL quantities and compare them with the reviewed summary. Stop and prepare a revised summary if any expected quantity or scope changed.
+- Apply only the approved changes through the supported Admin adjustment path where available, preserving expected-quantity guards and transaction audit fields. For any backend operation, preserve equivalent authorization, locking, validation, and ADJUST history; never silently overwrite balances.
+- Verify the resulting quantities and adjustment history, then report actual changed rows, totals, and any failures. Keep the review summary and generated exports in ignored local-only paths.
+
+## Excel-to-MSSQL adjustment plan
+
+- When the user says the Excel count is the target, use the explicitly named Excel quantity column as the proposed final quantity. Do not substitute the old MSSQL quantity, infer an average, or calculate a target by summing duplicate-looking rows.
+- Before proposing any write, build a row-level plan with these columns: `Excel #`, `รหัสสินค้า`, `รหัสสินค้า Adj`, `ชื่อสินค้า`, `Qty Excel (C)`, `MSSQL ยอดเดิม`, `ต้องการให้ Adj`, and `หมายเหตุ / Location`.
+- Resolve the MSSQL adjustment code using the explicit Excel reference/mapping column when populated. Preserve the Excel row code separately. When the mapping is blank, use an exact matching MSSQL product code only; mark missing or ambiguous matches for review.
+- Keep separate Excel rows separate, even when product codes repeat. If the same adjustment SKU is assigned to multiple warehouses or locations, show one row per target location and highlight that condition.
+- Respect explicit location assignments. Use a warehouse default location only when the user has specified that default or the source establishes it; show warehouse and exact LocationCode in the plan.
+- Highlight non-default warehouse/location rows, one-SKU/multiple-location cases, and paused/excluded SKUs distinctly. A paused row must show a clear paused status and must not be assigned an adjustment quantity for execution.
+- Show Qty Excel (C) as the proposed final target in the plan. If the MSSQL current quantity is unavailable or comes only from a stale workbook snapshot, label that provenance clearly and do not claim the difference is current.
+- Sum Excel targets by row and separately summarize excluded/paused rows. Do not claim totals match MSSQL unless both sides were queried/reconciled at the same scope and granularity.
+- After user approval, re-query live balances by exact ProductId, warehouse, and LocationCode and compare each against the reviewed plan before writing. Stop and revise the plan if a target code, location, current balance, duplicate mapping, or excluded status differs.
+
 ## Matching and comparison
 
 1. Load the complete stocktake detail from each source. Keep separate locations and count dates visible; do not combine different units.
